@@ -63,6 +63,8 @@
 
     docker compose up --build
 
+本机没有容器运行时（既无 docker 守护进程，也无 WSL 发行版），因此上面这条 compose 命令**未在本机实测**；仓库里的 `docker-compose.yml` 与 `Dockerfile` 只是给有 Docker 的机器准备的等价入口。本文档列出的所有实测数字，都是用等价的「两条独立进程」方式得到的：`scripts/run_playwright.py` 自己拉起一个 `python -m mock_sop_iam` 进程，pytest 的 `base_url` 夹具在会话内另起一个，两者各自持有一次性 SQLite 库，走的仍是同一份 ASGI 应用与同一套 HTTP 契约。
+
 ## 与 S3-SOP / S2-IAM 的对接点
 
 本单依赖 S3-SOP 与 S2-IAM，二者尚未交付，所以仓内是同契约的桩。接真实服务时：
