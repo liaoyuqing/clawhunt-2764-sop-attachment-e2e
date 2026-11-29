@@ -1,0 +1,15 @@
+{
+  "name": "clawhunt-2764-sop-stepwise",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright + pytest end-to-end suite for SOP stepwise execution and required-attachment gate (#2764)",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "report": "playwright show-report reports/playwright-html"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

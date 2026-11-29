@@ -1,0 +1,31 @@
+{
+  "exitstatus": 0,
+  "measured": {
+    "ac1_api_detail_has_required": true,
+    "ac1_api_status": 422,
+    "ac1_text_btn_enabled_after_typing": true,
+    "ac1_text_short_status": 422,
+    "ac1_ui_btn_disabled": true,
+    "ac1_ui_upload_count": 0,
+    "ac1_uploaded_btn_enabled": true,
+    "ac2_download_sha256": "95ac562af16453886c3ba90bc398bcc384076f584ef24773c92a7947b905704a",
+    "ac2_fixture_sha256": "95ac562af16453886c3ba90bc398bcc384076f584ef24773c92a7947b905704a",
+    "ac2_size_delta": 0,
+    "ac3_assignee_status": 200,
+    "ac3_code": "FORBIDDEN_NOT_ASSIGNEE",
+    "ac3_completed_at_null": true,
+    "ac3_completed_by_unchanged": true,
+    "ac3_instance_status_after": "in_progress",
+    "ac3_status": 403,
+    "ac4_all_have_actor_time": true,
+    "ac4_screenshot_timeline_items": 8,
+    "ac4_status": "completed",
+    "ac4_step_count": 7,
+    "ac4_steps": 7,
+    "ac4_timeline_count": 7,
+    "ac4_timeline_monotonic": true,
+    "screenshot::evidence/step3-blocked.png": 45186,
+    "screenshot::evidence/step5-text.png": 49131,
+    "screenshot::evidence/timeline-completed.png": 76474
+  }
+}

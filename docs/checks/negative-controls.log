@@ -1,0 +1,29 @@
+Reverse controls (each guard removed -> matching test must fail)
+============================================================
+[AC1] remove required-attachment gate
+    mutant applied : True
+    pytest exit    : 1
+    verdict        : RED (guard proven)
+    summary        : 
+    failure reason : E       AssertionError: {"instance_id":"sop_9f12448af6724fe0a2b8ac399c8306ac","seq":3,"status":"done"} | E       assert 200 == 422 | E        +  where 200 = <Response [200 OK]>.status_code
+
+[AC2] re-encode the uploaded image (Pillow quality 80)
+    mutant applied : True
+    pytest exit    : 1
+    verdict        : RED (guard proven)
+    summary        : 
+    failure reason : E       assert 215650 == 205265
+
+[AC3] drop the assignee check on completion
+    mutant applied : True
+    pytest exit    : 1
+    verdict        : RED (guard proven)
+    summary        : 
+    failure reason : E       AssertionError: {"instance_id":"sop_84f5ee675f1e4e14864110b58d2eed0e","seq":1,"status":"done"} | E       assert 200 == 403 | E        +  where 200 = <Response [200 OK]>.status_code
+
+[AC4] leave the instance in_progress instead of completing it
+    mutant applied : True
+    pytest exit    : 1
+    verdict        : RED (guard proven)
+    summary        : 
+    failure reason : E       AssertionError: in_progress | E       assert 'in_progress' == 'completed' | E

@@ -1,0 +1,12 @@
+
+Running 5 tests using 1 worker
+
+  ok 1 tests\e2e\sop_task_stepwise.spec.ts:39:3 › SOP stepwise execution + attachment gate › ac1_ui_disabled_without_attachment (1.0s)
+  ok 2 tests\e2e\sop_task_stepwise.spec.ts:55:3 › SOP stepwise execution + attachment gate › ac1_api_422_without_attachment (37ms)
+  ok 3 tests\e2e\sop_task_stepwise.spec.ts:67:3 › SOP stepwise execution + attachment gate › ac2_attachment_sha256_roundtrip (65ms)
+  ok 4 tests\e2e\sop_task_stepwise.spec.ts:89:3 › SOP stepwise execution + attachment gate › ac3_non_assignee_forbidden (51ms)
+  ok 5 tests\e2e\sop_task_stepwise.spec.ts:105:3 › SOP stepwise execution + attachment gate › ac4_instance_completed_with_audit (765ms)
+
+  5 passed (4.0s)
+(node:12060) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)

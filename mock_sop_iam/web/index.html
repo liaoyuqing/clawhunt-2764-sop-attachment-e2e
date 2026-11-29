@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SOP 待办工作台 · 会员空间平台</title>
+<style>
+  :root { --td-brand:#0052d9; --td-danger:#d54941; --td-gray:#dcdcdc; --td-text:#333; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; color:var(--td-text); background:#f3f5f8; }
+  header { background:#fff; border-bottom:1px solid #e7e9ec; padding:14px 24px; display:flex; align-items:center; gap:16px; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .who { margin-left:auto; font-size:13px; color:#666; }
+  main { max-width:960px; margin:20px auto; padding:0 16px; }
+  .card { background:#fff; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.06); padding:20px 24px; margin-bottom:16px; }
+  .meta { display:flex; gap:24px; font-size:13px; color:#666; flex-wrap:wrap; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; }
+  .badge.in_progress { background:#e8f1ff; color:#0052d9; }
+  .badge.completed { background:#e8f8ef; color:#2ba471; }
+  .steps { list-style:none; margin:0; padding:0; }
+  .step { border:1px solid #eef0f3; border-radius:6px; padding:14px 16px; margin-bottom:10px; }
+  .step-head { display:flex; align-items:center; gap:10px; }
+  .seq { width:24px; height:24px; border-radius:50%; background:#eef0f3; color:#666; display:flex; align-items:center; justify-content:center; font-size:12px; }
+  .step.done .seq { background:#2ba471; color:#fff; }
+  .step-title { font-weight:600; font-size:14px; }
+  .req { font-size:12px; color:#d54941; margin-left:6px; }
+  .step-body { margin:10px 0 0 34px; }
+  .hint { font-size:12px; color:#999; min-height:16px; }
+  .upload-list { list-style:none; margin:8px 0; padding:0; }
+  .upload-list li { font-size:12px; color:#444; background:#f7f8fa; border-radius:4px; padding:6px 10px; margin-bottom:4px; word-break:break-all; }
+  .upload-list:empty { display:none; }
+  textarea { width:100%; min-height:64px; border:1px solid #d9dde2; border-radius:4px; padding:8px; font-family:inherit; font-size:13px; }
+  .row-actions { margin-top:8px; }
+  button.tbtn { border:1px solid var(--td-brand); background:var(--td-brand); color:#fff; border-radius:4px; padding:6px 14px; font-size:13px; cursor:pointer; }
+  button.tbtn[disabled] { background:#f2f3f5; border-color:#e2e4e8; color:#b0b3b8; cursor:not-allowed; }
+  button.ghost { background:#fff; color:var(--td-brand); }
+  input[type=file] { font-size:12px; }
+  .status-line { font-size:12px; color:#2ba471; margin-left:8px; }
+  .status-line.err { color:var(--td-danger); }
+  #timeline { list-style:none; margin:0; padding:0; }
+  #timeline li { font-size:13px; padding:8px 0; border-bottom:1px dashed #eee; display:flex; gap:12px; }
+  #timeline li .t { color:#999; font-variant-numeric:tabular-nums; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SOP 待办工作台</h1>
+  <span class="who" data-testid="whoami">未登录</span>
+</header>
+<main>
+  <section class="card" data-testid="instance-card">
+    <div class="meta">
+      <span>实例：<b data-testid="instance-id">-</b></span>
+      <span>负责人：<b data-testid="assignee">-</b></span>
+      <span>状态：<span class="badge" data-testid="instance-status">loading</span></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="font-size:14px;margin:0 0 12px;">执行步骤</h2>
+    <ul class="steps" data-testid="steps"></ul>
+  </section>
+
+  <section class="card">
+    <h2 style="font-size:14px;margin:0 0 12px;">企业时间线</h2>
+    <ul id="timeline" data-testid="timeline"></ul>
+  </section>
+</main>
+<script>
+(function () {
+  const params = new URLSearchParams(location.search);
+  if (params.get("token")) { localStorage.setItem("iam_token", params.get("token")); }
+  const instanceId = location.pathname.split("/").filter(Boolean).pop();
+  const token = localStorage.getItem("iam_token") || "";
+  const state = { instance: null };
+
+  function authHeaders(extra) { return Object.assign({ Authorization: "Bearer " + token }, extra || {}); }
+
+  async function api(path, opts) {
+    const res = await fetch(path, Object.assign({ headers: authHeaders() }, opts || {}));
+    const text = await res.text();
+    let body = null;
+    try { body = text ? JSON.parse(text) : null; } catch (e) { body = text; }
+    return { ok: res.ok, status: res.status, body };
+  }
+
+  async function loadMe() {
+    const r = await api("/api/me");
+    if (r.ok) { document.querySelector('[data-testid="whoami"]').textContent = r.body.name + " · " + r.body.role; }
+  }
+
+  async function loadTimeline() {
+    const r = await api("/api/timeline?instance_id=" + encodeURIComponent(instanceId));
+    const ul = document.querySelector('[data-testid="timeline"]');
+    ul.innerHTML = "";
+    if (!r.ok) { return; }
+    (r.body.events || []).forEach(function (ev) {
+      const li = document.createElement("li");
+      li.setAttribute("data-testid", "timeline-item");
+      li.setAttribute("data-event-type", ev.event_type);
+      li.setAttribute("data-seq", String(ev.seq));
+      const t = document.createElement("span"); t.className = "t"; t.textContent = ev.occurred_at;
+      const d = document.createElement("span"); d.textContent = ev.event_type + (ev.seq ? (" · 第" + ev.seq + "步") : " · 实例");
+      li.appendChild(t); li.appendChild(d);
+      ul.appendChild(li);
+    });
+  }
+
+  function stepEl(step) {
+    const li = document.createElement("li");
+    li.className = "step" + (step.status === "done" ? " done" : "");
+    li.setAttribute("data-testid", "step-row-" + step.seq);
+    li.setAttribute("data-status", step.status);
+
+    const head = document.createElement("div"); head.className = "step-head";
+    const seq = document.createElement("span"); seq.className = "seq"; seq.textContent = step.status === "done" ? "✓" : step.seq;
+    const title = document.createElement("span"); title.className = "step-title"; title.textContent = step.title;
+    head.appendChild(seq); head.appendChild(title);
+    if (step.require_attachment) { const r = document.createElement("span"); r.className = "req"; r.textContent = "必填附件"; head.appendChild(r); }
+    if (step.require_text) { const r = document.createElement("span"); r.className = "req"; r.textContent = "必填文字(≥" + step.min_text_len + "字)"; head.appendChild(r); }
+    li.appendChild(head);
+
+    const body = document.createElement("div"); body.className = "step-body";
+    if (step.require_attachment) {
+      const input = document.createElement("input");
+      input.type = "file"; input.accept = "image/jpeg";
+      input.setAttribute("data-testid", "file-input-" + step.seq);
+      const ul = document.createElement("ul");
+      ul.className = "upload-list"; ul.setAttribute("data-testid", "upload-list-" + step.seq);
+      (step.attachments || []).forEach(function (a) { addUploadRow(ul, a); });
+      input.addEventListener("change", function () { uploadStepFile(step.seq, input, ul); });
+      body.appendChild(input);
+      body.appendChild(ul);
+    }
+    if (step.require_text) {
+      const hint = document.createElement("div");
+      hint.className = "hint";
+      hint.textContent = "请填写不少于 " + step.min_text_len + " 字的回访记录";
+      body.appendChild(hint);
+      const ta = document.createElement("textarea");
+      ta.setAttribute("data-testid", "text-input-" + step.seq);
+      if (step.text_record) { ta.value = step.text_record; }
+      body.appendChild(ta);
+      ta.addEventListener("input", function () { refreshCompleteButton(step); });
+    }
+
+    const actions = document.createElement("div"); actions.className = "row-actions";
+    const btn = document.createElement("button");
+    btn.className = "tbtn"; btn.type = "button";
+    btn.setAttribute("data-testid", "complete-btn-" + step.seq);
+    btn.textContent = step.status === "done" ? "已完成" : "完成本步";
+    if (step.status === "done") { btn.disabled = true; btn.setAttribute("aria-disabled", "true"); }
+    btn.addEventListener("click", function () { completeStep(step.seq, li); });
+    const status = document.createElement("span"); status.className = "status-line"; status.setAttribute("data-testid", "step-status-" + step.seq);
+    actions.appendChild(btn); actions.appendChild(status);
+    body.appendChild(actions);
+    li.appendChild(body);
+
+    if (step.status !== "done") { refreshCompleteButton(step, li); }
+    return li;
+  }
+
+  function addUploadRow(ul, a) {
+    const li = document.createElement("li");
+    li.setAttribute("data-sha256", a.sha256 || "");
+    li.textContent = (a.filename || "photo.jpg") + " · " + (a.size || 0) + " bytes · sha256 " + (a.sha256 || "");
+    ul.appendChild(li);
+  }
+
+  function refreshCompleteButton(step, li) {
+    const el = li || document.querySelector('[data-testid="step-row-' + step.seq + '"]');
+    if (!el) { return; }
+    const btn = el.querySelector('[data-testid="complete-btn-' + step.seq + '"]');
+    let enabled = true;
+    if (step.require_attachment) {
+      const ul = el.querySelector('[data-testid="upload-list-' + step.seq + '"]');
+      if (!ul || ul.children.length === 0) { enabled = false; }
+    }
+    if (step.require_text) {
+      const ta = el.querySelector('[data-testid="text-input-' + step.seq + '"]');
+      const val = (ta ? ta.value : "").trim();
+      if (val.length < (step.min_text_len || 0)) { enabled = false; }
+    }
+    if (step.status === "done") { enabled = false; }
+    btn.disabled = !enabled;
+    btn.setAttribute("aria-disabled", enabled ? "false" : "true");
+  }
+
+  async function uploadStepFile(seq, input, ul) {
+    if (!input.files || !input.files[0]) { return; }
+    const fd = new FormData();
+    fd.append("file", input.files[0], input.files[0].name);
+    const r = await api("/api/sop/instances/" + encodeURIComponent(instanceId) + "/steps/" + seq + "/attachments", { method: "POST", body: fd });
+    const step = state.instance.steps.filter(function (s) { return s.seq === seq; })[0];
+    if (r.ok) {
+      addUploadRow(ul, r.body);
+      step.attachments = (step.attachments || []).concat([r.body]);
+    } else {
+      const err = document.createElement("li"); err.className = "err"; err.textContent = "上传失败：" + JSON.stringify(r.body); ul.appendChild(err);
+    }
+    refreshCompleteButton(step);
+  }
+
+  async function completeStep(seq, li) {
+    const step = state.instance.steps.filter(function (s) { return s.seq === seq; })[0];
+    const body = {};
+    if (step.require_text) {
+      const ta = li.querySelector('[data-testid="text-input-' + seq + '"]');
+      body.text_record = ta ? ta.value : "";
+    }
+    const statusEl = li.querySelector('[data-testid="step-status-' + seq + '"]');
+    const r = await api("/api/sop/instances/" + encodeURIComponent(instanceId) + "/steps/" + seq + "/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (r.ok) {
+      statusEl.className = "status-line"; statusEl.textContent = "已记录";
+      await loadInstance(); await loadTimeline();
+    } else {
+      statusEl.className = "status-line err";
+      statusEl.textContent = "被拦截：" + (r.status) + " " + (r.body && (r.body.code || JSON.stringify(r.body)));
+    }
+  }
+
+  async function loadInstance() {
+    const r = await api("/api/sop/instances/" + encodeURIComponent(instanceId));
+    if (!r.ok) {
+      document.querySelector('[data-testid="instance-status"]').textContent = "加载失败 " + r.status;
+      return;
+    }
+    state.instance = r.body;
+    document.querySelector('[data-testid="instance-id"]').textContent = r.body.id;
+    document.querySelector('[data-testid="assignee"]').textContent = r.body.assignee_id;
+    const badge = document.querySelector('[data-testid="instance-status"]');
+    badge.textContent = r.body.status;
+    badge.className = "badge " + r.body.status;
+    const ul = document.querySelector('[data-testid="steps"]');
+    ul.innerHTML = "";
+    r.body.steps.forEach(function (s) { ul.appendChild(stepEl(s)); });
+  }
+
+  loadMe(); loadInstance(); loadTimeline();
+})();
+</script>
+</body>
+</html>

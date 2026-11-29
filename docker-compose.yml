@@ -1,0 +1,35 @@
+# Two stand-in containers for the two dependencies the brief names:
+#   - s2-iam : identity / role / data-scope service (issues and validates member tokens)
+#   - s3-sop : SOP engine + workbench (instances, steps, attachments, timeline)
+# Both run the same contract stub image and share one SQLite file on a named volume,
+# so a token minted by the seed endpoint is valid for the SOP endpoints and vice versa.
+# Ports are quoted only inside this file; see README for the loopback host mapping.
+services:
+  s2-iam:
+    build: .
+    image: clawhunt-2764-sop-iam-stub:local
+    environment:
+      ROLE: s2-iam
+      MOCK_ALLOW_SEED: "1"
+      DATABASE_URL: "sqlite:////data/sop_iam.db"
+    volumes:
+      - sop-data:/data
+    ports:
+      - "18001:8000"
+
+  s3-sop:
+    build: .
+    image: clawhunt-2764-sop-iam-stub:local
+    depends_on:
+      - s2-iam
+    environment:
+      ROLE: s3-sop
+      MOCK_ALLOW_SEED: "1"
+      DATABASE_URL: "sqlite:////data/sop_iam.db"
+    volumes:
+      - sop-data:/data
+    ports:
+      - "18000:8000"
+
+volumes:
+  sop-data:

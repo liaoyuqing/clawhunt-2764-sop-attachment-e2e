@@ -1,0 +1,17 @@
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.data/
+*.db
+pwrun.out
+pwrun.err
+rc.out
+rc.err
+test-results/
+reports/playwright-html/
+playwright-report/
+docs/checks/.playwright-artifacts/

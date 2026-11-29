@@ -1,0 +1,7 @@
+{
+  "status": 403,
+  "body": {
+    "code": "FORBIDDEN_NOT_ASSIGNEE",
+    "detail": "当前登录人不是该实例负责人，不能操作此步骤"
+  }
+}
