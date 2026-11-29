@@ -1,5 +1,5 @@
-fixture        E:\AI接单\Clawhunt-4\delivery\work\2764\repo\tests\fixtures\gift-package-200k.jpg (205265 bytes)
-fixture_sha256 95ac562af16453886c3ba90bc398bcc384076f584ef24773c92a7947b905704a
-download_sha256 95ac562af16453886c3ba90bc398bcc384076f584ef24773c92a7947b905704a
+fixture        E:\AI接单\Clawhunt-4\delivery\work\2764\repo\tests\fixtures\gift-package-200k.jpg (204584 bytes)
+fixture_sha256 0a4121624797134dfb8683903c1f0ffcf81cd422f2f3fffe542b187836e226b1
+download_sha256 0a4121624797134dfb8683903c1f0ffcf81cd422f2f3fffe542b187836e226b1
 size_delta     0
 match          True

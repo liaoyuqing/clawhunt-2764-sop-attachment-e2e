@@ -22,6 +22,7 @@ from mock_sop_iam.models import (
 )
 
 JPEG_MAGIC = b"\xff\xd8\xff"
+JPEG_E0I = b"\xff\xd9"
 STEP_TEMPLATE = [
     # (seq, title, require_attachment, require_text, min_text_len)
     (1, "会员建档核对", False, False, 0),
@@ -141,8 +142,13 @@ def upload_attachment(
         raise ApiError(422, "EMPTY_ATTACHMENT", "上传内容为空")
     if mime_type != "image/jpeg":
         raise ApiError(422, "ATTACHMENT_MIME", "只接受 image/jpeg 原始图片")
+    lowered = (filename or "").lower()
+    if lowered and not lowered.endswith((".jpg", ".jpeg")):
+        raise ApiError(422, "ATTACHMENT_EXT", "附件扩展名必须是 .jpg 或 .jpeg")
     if not content.startswith(JPEG_MAGIC):
         raise ApiError(422, "ATTACHMENT_MAGIC", "文件头不是合法 JPEG")
+    if not content.rstrip().endswith(JPEG_E0I):
+        raise ApiError(422, "ATTACHMENT_TRUNCATED", "文件尾不是合法 JPEG 结束标记")
     # Store the exact uploaded bytes; never re-encode. AC2 depends on byte equality.
     stored = content  # bytes are stored verbatim
     attachment = SopAttachment(

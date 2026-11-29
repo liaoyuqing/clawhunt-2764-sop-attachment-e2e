@@ -258,3 +258,46 @@ def test_guards_401_and_double_completion(page, base_url, seeded, shot):
     expect(page.get_by_test_id("instance-status")).to_have_text("completed")
     shot("evidence/timeline-completed.png")
     record("ac4_screenshot_timeline_items", page.get_by_test_id("timeline").locator("li").count())
+
+def test_attachment_upload_rejects_non_image(base_url, seeded):
+    """AC2 (guard): forged attachments are refused, and the download pins safe headers.
+
+    A text payload wearing an image/jpeg label must die on the magic bytes; a real JPEG
+    under a non-image extension must die on the extension; and the genuine download must
+    carry its own content type plus nosniff so a browser never sniffs the bytes.
+    """
+    client = api_for(base_url, seeded["mem_a"]["token"])
+    instance_id = seeded["instance_id"]
+
+    with client._client() as http:
+        bogus = http.post(
+            f"/api/sop/instances/{instance_id}/steps/3/attachments",
+            files={"file": ("note.jpg", b"this is not a jpeg payload", "image/jpeg")},
+        )
+    assert bogus.status_code == 422, bogus.text
+    assert bogus.json()["code"] == "ATTACHMENT_MAGIC", bogus.text
+
+    with client._client() as http:
+        with open(GIFT_JPEG, "rb") as handle:
+            wrong_ext = http.post(
+                f"/api/sop/instances/{instance_id}/steps/3/attachments",
+                files={"file": ("gift.txt", handle, "image/jpeg")},
+            )
+    assert wrong_ext.status_code == 422, wrong_ext.text
+    assert wrong_ext.json()["code"] == "ATTACHMENT_EXT", wrong_ext.text
+
+    assert client.upload_attachment(instance_id, 3).status_code == 201
+    listing = client.list_attachments(instance_id, 3).json()["attachments"]
+    with client._client() as http:
+        download = http.get(f"/api/files/{listing[0]['id']}/download")
+    assert download.status_code == 200
+    assert download.headers["content-type"].startswith("image/jpeg")
+    assert download.headers["x-content-type-options"] == "nosniff"
+    assert download.headers["content-disposition"].startswith("attachment;")
+
+    record("ac2_forged_magic_status", bogus.status_code)
+    record("ac2_forged_magic_code", bogus.json()["code"])
+    record("ac2_wrong_extension_status", wrong_ext.status_code)
+    record("ac2_wrong_extension_code", wrong_ext.json()["code"])
+    record("ac2_download_content_type", download.headers["content-type"])
+    record("ac2_download_nosniff", download.headers["x-content-type-options"])

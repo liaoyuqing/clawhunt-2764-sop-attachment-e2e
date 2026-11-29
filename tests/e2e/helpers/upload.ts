@@ -17,8 +17,8 @@ export const GIFT_JPEG_PATH = path.resolve(
 );
 
 export const GIFT_JPEG_SHA256 =
-  "95ac562af16453886c3ba90bc398bcc384076f584ef24773c92a7947b905704a";
-export const GIFT_JPEG_SIZE = 205265;
+  "0a4121624797134dfb8683903c1f0ffcf81cd422f2f3fffe542b187836e226b1";
+export const GIFT_JPEG_SIZE = 204584;
 
 export function sha256File(filePath: string): string {
   return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");

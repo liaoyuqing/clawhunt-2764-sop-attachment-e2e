@@ -41,6 +41,23 @@ def free_port() -> int:
 
 @pytest.fixture(scope="session")
 def database_url(tmp_path_factory) -> str:
+    """One throwaway database for the whole session.
+
+    Default is a temporary SQLite file so the suite needs no server at all. Set
+    SOP_TEST_DATABASE_URL to run the very same assertions against a real server - the
+    build host verified them on PostgreSQL 16.4 with:
+        SOP_TEST_DATABASE_URL=postgresql+psycopg://<user>:<pwd>@<host>:<port>/<db> \
+            python -m pytest -q tests/e2e
+    """
+    override = os.environ.get("SOP_TEST_DATABASE_URL")
+    if override:
+        url = override
+        from mock_sop_iam import db
+
+        db.configure(url)
+        db.Base.metadata.drop_all(bind=db._engine)
+        db.create_all()
+        return url
     folder = tmp_path_factory.mktemp("sop-db")
     url = "sqlite:///" + (folder / "sop.db").as_posix()
     os.environ["DATABASE_URL"] = url

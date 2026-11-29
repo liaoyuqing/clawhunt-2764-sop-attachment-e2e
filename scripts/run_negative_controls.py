@@ -35,6 +35,13 @@ MUTANTS = [
         "test": "tests/e2e/test_sop_task_stepwise.py::test_ac2_attachment_sha256_roundtrip",
     },
     {
+        "ac": "AC2",
+        "name": "accept any bytes as a JPEG (magic and trailer checks removed)",
+        "find": '    if not content.startswith(JPEG_MAGIC):\n        raise ApiError(422, "ATTACHMENT_MAGIC", "文件头不是合法 JPEG")\n    if not content.rstrip().endswith(JPEG_E0I):\n        raise ApiError(422, "ATTACHMENT_TRUNCATED", "文件尾不是合法 JPEG 结束标记")',
+        "replace": "    if False:  # MUTANT: both byte checks removed\n        pass",
+        "test": "tests/e2e/test_sop_task_stepwise.py::test_attachment_upload_rejects_non_image",
+    },
+    {
         "ac": "AC3",
         "name": "drop the assignee check on completion",
         "find": "    _require_assignee(instance, member)  # AC3, before any state change",

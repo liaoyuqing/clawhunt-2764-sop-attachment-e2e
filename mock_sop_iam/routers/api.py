@@ -83,10 +83,16 @@ def download(file_id: str, member: Member = Depends(current_member), db: Session
         raise ApiError(404, "FILE_NOT_FOUND", "附件不存在")
     if attachment.org_id != member.org_id:
         raise ApiError(404, "FILE_NOT_FOUND", "附件不在当前数据范围内")
+    safe_name = attachment.filename.replace('"', "").replace("\\", "") or "attachment.jpg"
     return Response(
         content=bytes(attachment.content),
-        media_type=attachment.mime_type,
-        headers={"Content-Disposition": f'attachment; filename="{attachment.filename}"'},
+        media_type="image/jpeg",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_name}"',
+            # Never let a browser sniff the stored bytes into another type.
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=0, no-store",
+        },
     )
 
 

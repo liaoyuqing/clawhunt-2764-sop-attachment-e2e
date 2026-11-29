@@ -4,6 +4,8 @@
 
 用例跑在**同仓的契约桩**上，不是预设返回值：桩用 FastAPI + SQLAlchemy 2 实现 S3-SOP（实例 / 步骤 / 附件 / 时间线）与 S2-IAM（会员登录态）的最小契约，数据落在真实数据库行里，每个断言都来自真实的 HTTP 调用与真实的文件字节。换到线上服务时，只改夹具里的服务基址与造数入口，用例正文不动。
 
+Playwright 与 pytest 是同一批用例，不是两套割裂的测试：`python -m pytest tests/e2e -q` 一条命令就会同时跑页面层（`playwright.sync_api` 启动 Chromium、`set_input_files` 传真图、`expect(btn).to_be_disabled()`、整页截图）与接口层（`httpx` 直调完成接口验证服务端裁决），退出码即结论；本机实测 `9 passed`、退出码 `0`。`tests/e2e/sop_task_stepwise.spec.ts` 是同一批断言的 TypeScript 版本（5 个），供已经用 Playwright Test 做 CI 的团队复用，两套共用同一份夹具常量与同一份服务端规则。
+
 所有数据均为虚构：会员姓名以「示例」开头，令牌、机构号、门店号都在运行时随机生成；仓库内不含任何客户名称、真实个人信息或密钥。
 
 ## 目录
@@ -11,11 +13,12 @@
 | 路径 | 内容 |
 | --- | --- |
 | `tests/e2e/sop_task_stepwise.spec.ts` | Playwright（TypeScript）主用例：5 个用例覆盖 AC1–AC4 的页面层与接口层 |
-| `tests/e2e/test_sop_task_stepwise.py` | pytest 用例：8 个用例覆盖四条 AC 的接口裁决与反向对照 |
+| `tests/e2e/test_sop_task_stepwise.py` | pytest 用例（9 个）：其中 3 个用 Playwright 驱动 Chromium 打开工作台点按钮/传文件/读时间线，6 个用 httpx 打同一套接口；一条 `pytest` 命令同时跑页面层与接口层 |
 | `tests/e2e/fixtures/sop_fixture.py` | 造 7 步实例与两名会员经理（mem_a 负责 / mem_b 旁观），并固化图片 sha256 常量 |
 | `tests/e2e/helpers/upload.ts` | `setInputFiles` 封装与 `sha256File()` / `sha256Bytes()` 工具 |
 | `tests/e2e/api_client.py` | 直调完成接口的 httpx 会话，绕开页面才测得到服务端裁决 |
-| `tests/fixtures/gift-package-200k.jpg` | 约 200 KiB 的合法 JPEG（900×700），sha256 已写进测试常量 |
+| `tests/fixtures/gift-package-200k.jpg` | 199.79 KiB 的合法 JPEG（900×700，204584 字节），sha256 已写进测试常量 |
+| `scripts/gen_fixture.py` | 用固定参数重绘那张图并校验摘要（Pillow 13.0.0，quality 95，4:4:4，900×700） |
 | `evidence/step3-blocked.png` | 第 3 步未上传附件时「完成本步」置灰 |
 | `evidence/step5-text.png` | 第 5 步填写足量文字后按钮可用 |
 | `evidence/timeline-completed.png` | 七步全绿、实例 completed、企业时间线八条事件 |
@@ -29,6 +32,7 @@
 - Python 3.11+；`pip install -r requirements.txt`
 - Node 18+ 与 Playwright：`npm install`，首次需要 `npx playwright install chromium`
 - 无需 Docker 即可跑测试；`docker-compose.yml` 提供两个桩容器（s2-iam / s3-sop），供想用容器方式起服务的人使用
+- 数据库可换：默认一次性 SQLite 临时库，零外部依赖；把 `SOP_TEST_DATABASE_URL` 指向 PostgreSQL 16 即可让同一批断言跑在真实库上（本机已在 PostgreSQL 16.4 上跑过 9/9，日志 `docs/checks/postgresql-run.log`，JUnit `reports/junit-postgresql.xml`）
 
 环境变量（仅从环境变量读取，代码里没有写死的地址或口令）：
 
@@ -38,6 +42,7 @@
 | `MOCK_ALLOW_SEED` | 未设置 | 置为 `1` 才开放测试造数接口 `POST /api/dev/seed`（Playwright 需要） |
 | `PW_BASE_URL` | 若未设则用环回主机:8000 | Playwright 指向的桩地址；`scripts/run_playwright.py` 会自动挑空闲端口并注入 |
 | `PORT` | `8000` | `python -m mock_sop_iam` 起的端口 |
+| `SOP_TEST_DATABASE_URL` | 未设置 | 设成 PostgreSQL 连接串时，pytest 改在真实库上建表跑同一批断言 |
 
 ## 三条命令跑起来
 
@@ -46,7 +51,7 @@
     python scripts/run_checks.py
 
 - 第一条装 Python 依赖，第二条装浏览器。
-- 第三条一次性生成全部证据：跑 8 个 pytest 用例，写出 `docs/checks/pytest.log`、`reports/junit.xml`、`reports/e2e-report.html`，并刷新 `docs/checks/assertions.json`。期望末行 `8 passed`，退出码 `0`。
+- 第三条一次性生成全部证据：跑 9 个 pytest 用例，写出 `docs/checks/pytest.log`、`reports/junit.xml`、`reports/e2e-report.html`，并刷新 `docs/checks/assertions.json`。期望末行 `9 passed`，退出码 `0`。
 
 另跑 TypeScript 套件（自起桩、自动挑端口、跑 5 个用例、写 `reports/playwright-html/`）：
 
@@ -100,7 +105,8 @@
 ### AC2 附件下载后的 SHA256 与上传文件一致
 
 - 用例 `ac2_attachment_sha256_roundtrip` / pytest `test_ac2_attachment_sha256_roundtrip`：上传 `tests/fixtures/gift-package-200k.jpg`（`mime=image/jpeg`），取 `file_id` 后下载，逐字节比对。
-- 实测：fixture 与下载两侧 sha256 都是 `95ac562af16453886c3ba90bc398bcc384076f584ef24773c92a7947b905704a`（64 位小写十六进制全等）；下载长度减 fixture 长度 `= 0`；两侧均 205265 字节。日志 `reports/attachment-hash.log`。
+- 反向护栏（同一用例内）：伪造的 26 字节文本冒充 `image/jpeg` 被文件头检查拒绝（`422 ATTACHMENT_MAGIC`）；真图改名 `.txt` 被扩展名检查拒绝（`422 ATTACHMENT_EXT`）；正常下载响应自报 `image/jpeg` 并带 `X-Content-Type-Options: nosniff` 与 `Content-Disposition: attachment`，浏览器不会嗅探存下的字节。
+- 实测：fixture 与下载两侧 sha256 都是 `0a4121624797134dfb8683903c1f0ffcf81cd422f2f3fffe542b187836e226b1`（64 位小写十六进制全等）；下载长度减 fixture 长度 `= 0`；两侧均 204584 字节（199.79 KiB）。日志 `reports/attachment-hash.log`。
 
 ### AC3 非负责人调用完成接口返回 403
 
@@ -121,20 +127,21 @@
 | AC | 删掉的逻辑 | 结果 |
 | --- | --- | --- |
 | AC1 | 必填附件判断 `if attached is None:` | 用例变红：`assert 200 == 422` |
-| AC2 | 原样存字节，改为 Pillow 重存 `quality=80` | 用例变红：`assert 215650 == 205265` |
+| AC2 | 原样存字节，改为 Pillow 重存 `quality=80` | 用例变红：`assert 93091 == 204584` |
+| AC2 | 文件头与文件尾字节校验 | 用例变红：`assert 201 == 422`（伪造字节被当图收下） |
 | AC3 | 负责人判断 `_require_assignee(...)` | 用例变红：`assert 200 == 403` |
 | AC4 | 第七步后置 `instance.status = "completed"` | 用例变红：`assert 'in_progress' == 'completed'` |
 
-四条都按预期变红，说明这四处断言确实在起拦截作用，而不是空转。
+五处都按预期变红（退出码 1），说明这些断言确实在起拦截作用，而不是空转。
 
 ## 最近一次真实运行
 
-- pytest：`8 passed`，EXIT=0，`reports/junit.xml` 记 `tests=8 failures=0`（2026-11-29）。日志 `docs/checks/pytest.log`。
+- pytest：`9 passed`，EXIT=0，`reports/junit.xml` 记 `tests=9 failures=0`（2026-11-29）。日志 `docs/checks/pytest.log`。
 - Playwright（TypeScript）：`5 passed`，EXIT=0。日志 `docs/checks/playwright.log`，原始结果 `reports/playwright-results.json`；HTML 报告在运行 `python scripts/run_playwright.py` 后生成于 `reports/playwright-html/index.html`。
 - 三张截图均在 `evidence/`，尺寸 1440 宽整页。
 
 ## 已知边界
 
-- 桩用 SQLite 落地，未用到 PG 专有类型；接生产 PostgreSQL 16 只需改 `DATABASE_URL`。
+- 桩默认 SQLite 落地，未用 PG 专有类型；把 `SOP_TEST_DATABASE_URL` 指向 PostgreSQL 16，同一批 9 个用例已在 16.4 上跑通（`docs/checks/postgresql-run.log`）。
 - 时间线由服务端在完成事务里同步写入，因此用例跑完即可读到 7 条；真实服务若改成异步补写，可在 `api_client.py` 增加轮询，断言本身不变。
 - 附件走原样字节存取；生产若接入对象存储，保持 sha256 与字节不变即可。

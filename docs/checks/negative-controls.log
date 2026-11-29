@@ -5,21 +5,28 @@ Reverse controls (each guard removed -> matching test must fail)
     pytest exit    : 1
     verdict        : RED (guard proven)
     summary        : 
-    failure reason : E       AssertionError: {"instance_id":"sop_9f12448af6724fe0a2b8ac399c8306ac","seq":3,"status":"done"} | E       assert 200 == 422 | E        +  where 200 = <Response [200 OK]>.status_code
+    failure reason : E       AssertionError: {"instance_id":"sop_b76e7bc148b84dd2ab917c21b89b5573","seq":3,"status":"done"} | E       assert 200 == 422 | E        +  where 200 = <Response [200 OK]>.status_code
 
 [AC2] re-encode the uploaded image (Pillow quality 80)
     mutant applied : True
     pytest exit    : 1
     verdict        : RED (guard proven)
     summary        : 
-    failure reason : E       assert 215650 == 205265
+    failure reason : E       assert 93091 == 204584
+
+[AC2] accept any bytes as a JPEG (magic and trailer checks removed)
+    mutant applied : True
+    pytest exit    : 1
+    verdict        : RED (guard proven)
+    summary        : 
+    failure reason : E       AssertionError: {"id":"file_be92e6d4d33642e39baf2987ef2f326a","filename":"note.jpg","mime_type":"image/jpeg","size":26,"sha256":"d352b0300d7a6f2944bfe5163ef249d9e7aaf0245fde6d7ce2f295ac81b7a4a9"} | E       assert 201 == 422 | E        +  where 201 = <Response [201 Created]>.status_code
 
 [AC3] drop the assignee check on completion
     mutant applied : True
     pytest exit    : 1
     verdict        : RED (guard proven)
     summary        : 
-    failure reason : E       AssertionError: {"instance_id":"sop_84f5ee675f1e4e14864110b58d2eed0e","seq":1,"status":"done"} | E       assert 200 == 403 | E        +  where 200 = <Response [200 OK]>.status_code
+    failure reason : E       AssertionError: {"instance_id":"sop_159b9ef0a23741a1837401d40e4f58d3","seq":1,"status":"done"} | E       assert 200 == 403 | E        +  where 200 = <Response [200 OK]>.status_code
 
 [AC4] leave the instance in_progress instead of completing it
     mutant applied : True
